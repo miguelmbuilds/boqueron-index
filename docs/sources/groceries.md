@@ -245,7 +245,7 @@ Andalucía, which buys more soft drinks and beer than the national average.
 | `pork_loin` | Pork loin fillets, tray | EUR/kg | no | Pork 9.3 kg, EUR 70.7 [M] |
 | `beef_minced` | Minced 100% beef, fixed-weight tray (~400 g) | EUR/kg | yes | Beef 3.9 kg, EUR 49.0 [M] |
 | `ham_cooked` | Sliced cooked ham, 200–250 g | EUR/kg | yes | Processed meat 10.3 kg, EUR 118.1 [M] |
-| `tuna_oil` | Light tuna in oil, pack of 3 cans | EUR/kg (drained weight) | yes | 2.0 kg; 47% of canned fish [M] |
+| `tuna_natural` | Light tuna in brine (al natural), pack of 3 cans | EUR/kg (drained weight) | yes | 2.0 kg; 47% of canned fish [M] |
 | `milk_semi` | Semi-skimmed UHT milk, 1 l | EUR/l | yes | 28.7 l; first by volume [M] |
 | `eggs_l` | Eggs, class L, dozen | EUR/dozen | yes | 142.6 eggs [M] |
 | `yogurt_plain` | Natural yogurt, 4 × 125 g | EUR/kg | yes | Yogurt 8.9 kg [M] |
@@ -305,8 +305,8 @@ Choices made while recording the basket, taking the simplest option; pending tec
    addition to `extra.variable_weight`. Where it lives is left to the collector task.
 3. **Mineral water** is pinned as still water in a 1.5 l bottle (single bottle, not a pack),
    keeping the existing `water_still` id.
-4. **Tuna**: when a chain sells light tuna in both sunflower and olive oil, pin the sunflower
-   oil version (the definition of the 2026-12-06 proposal).
+4. **Tuna**: decided by the tech lead on 2026-12-14: always light tuna in brine (al
+   natural), never in oil. A chain without a store-brand tuna in brine skips this item.
 5. **Renamed ids** `bread_sliced` and `cheese_semicured` (see the notes above).
 6. **De-duplication of variable-weight items**: a change in the approximate tray weight alone
    does not create a new observation (see the conditions above).
