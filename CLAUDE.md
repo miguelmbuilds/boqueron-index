@@ -15,6 +15,10 @@ These files are the boundaries between parallel tasks. They cannot change withou
 - **No network in tests.** Parsers are tested with recorded responses in `src/boqueron/collectors/<source_id>/fixtures/`.
 - CI runs `ruff check`, `ruff format --check` and `pytest` on every push and PR.
 
+## Data sources
+
+- **Respect data sources.** Check their terms of use and robots.txt, identify the client with an honest User-Agent, rate-limit requests and always prefer official APIs or open data.
+
 ## Commands
 
 ```bash

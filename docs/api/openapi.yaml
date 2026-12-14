@@ -7,7 +7,7 @@ info:
     and the website (Next.js): the website can mock responses from it before the
     backend exists. Any change needs the tech lead's approval.
 
-    Conventions: datetimes in ISO 8601 UTC; prices as decimal strings ("1.539") so
+    Conventions: datetimes in ISO 8601 UTC (except electricity `starts_at`, which keeps the Madrid offset so DST days can be represented); prices as decimal strings ("1.539") so
     no precision is lost.
 
 paths:
@@ -72,11 +72,23 @@ paths:
                   date: { type: string, format: date }
                   hours:
                     type: array
+                    description: |
+                      One entry per hour of the Madrid day, in time order: 24 entries on a normal
+                      day, 23 on the day clocks go forward and 25 on the day clocks go back.
+                    minItems: 23
+                    maxItems: 25
                     items:
                       type: object
-                      required: [hour, price, cheap]
+                      required: [starts_at, price, cheap]
                       properties:
-                        hour: { type: integer, minimum: 0, maximum: 23 }
+                        starts_at:
+                          type: string
+                          format: date-time
+                          description: |
+                            Start of the hour as an RFC 3339 date-time with the Madrid offset, so the
+                            repeated hour of the 25-hour day stays distinct
+                            (2026-10-25T02:00:00+02:00, then 2026-10-25T02:00:00+01:00).
+                          examples: ["2026-10-25T02:00:00+02:00", "2026-10-25T02:00:00+01:00"]
                         price: { $ref: "#/components/schemas/Price" }
                         cheap: { type: boolean, description: "Among the cheapest hours of the day" }
         "404": { description: No prices available for that day yet }

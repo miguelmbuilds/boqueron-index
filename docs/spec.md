@@ -57,7 +57,7 @@ class Collector(Protocol):
 @dataclass
 class Observation:
     source_id: str
-    item_id: str  # stable id: station, hour, listing, product
+    item_id: str  # stable id: station, electricity tariff, listing, product
     item_name: str
     category: str  # "gasoline95", "diesel", "kwh", "tourist_night", ...
     price: Decimal
@@ -92,7 +92,7 @@ Rules:
 ## 5. Data model (minimum)
 
 - `sources`: source, URL and license.
-- `items`: anything with a price (station, product, listing, hour), with its location.
+- `items`: anything with a price (station, product, listing, electricity tariff), with its location.
 - `observations`: `(item_id, category, price, unit, observed_at)`. The time series.
 - `runs`: every collector run with its status, duration, record count and error.
 - `areas`: Málaga districts and neighborhoods as polygons, with the City Council code (`external_id`).
