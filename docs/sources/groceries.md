@@ -54,12 +54,17 @@ Conditions that apply to every included chain (tech lead decisions of 2026-12-06
 
   | Chain | Pages per run | Requests per day | Approx. transfer per day |
   |---|---|---|---|
-  | Dia | ~12 category pages | ~12 | ~2 MB (171 KB/page) |
-  | Aldi | ~20 product pages | ~20 | ~3.7 MB (184 KB/page) |
-  | Eroski | ~12 category pages | ~12 | ~16 MB (1.3 MB/page) |
+  | Dia | ~22 category pages | ~22 | ~3.8 MB (171 KB/page) |
+  | Aldi | up to 26 product pages | up to 26 | up to ~4.8 MB (184 KB/page) |
+  | Eroski | ~22 category pages | ~22 | ~29 MB (1.3 MB/page) |
 
-  The figures assume the page counts in the [Recommendation](#recommendation) and the fixture
-  sizes; they grow if the basket needs more pages.
+  These are **estimates**, updated on 2026-12-14 for the 26-item
+  [basket](#fixed-basket-26-items): fresh produce, meat, beer and cola add category pages.
+  They assume about 22 distinct category pages at Dia and Eroski (a few items share one page,
+  e.g. the two oils, the two fruits, tomato and onion), one product page per item at Aldi
+  (fewer if Aldi has no store-brand version of an item) and the fixture sizes. The fresh, meat
+  and drinks categories were not fetched, so neither the page counts nor the page sizes are
+  verified.
 - **Jitter**: start each run at a random offset (e.g. 0–5 minutes) instead of on an exact
   clock mark, and space the requests within a run (a few seconds apart, in a
   shuffled order), so the load does not arrive as a synchronised burst.
@@ -82,7 +87,9 @@ Conditions that apply to every included chain (tech lead decisions of 2026-12-06
   previous one. Store a new observation only when the price (or pack size, unit price or promo flag)
   changes, and keep the last-seen time in the run log; or leave the decision to the pipeline,
   which must then de-duplicate before loading. Either way the series should not hold a run
-  of identical rows for a product whose price has not changed.
+  of identical rows for a product whose price has not changed. For variable-weight items
+  (`extra.variable_weight` true, see [Data](#data)) only the unit price and the promo flag
+  count: a different approximate tray weight is not a pack size change.
 - Remove a chain on request.
 
 ### Verdict in one table
@@ -106,22 +113,24 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Recommendation
 
-1. **Collect Dia, Aldi and Eroski once a day (with jitter)** for the 20-product basket
-   below, under the conditions in the tech lead decision (backoff, `runs` record and alert on
-   errors or blocks; no evasion; `extra.url` on every observation; de-duplicate unchanged
-   prices). Suggested approach per chain for the next wave:
-   - **Dia**: fetch ~12 category pages (milk, eggs, oils, rice, pasta, …) per run (~12
-     requests a day) and read the embedded product JSON; pin one `object_id` per basket item.
-     Best data quality (price, unit price, unit, promo flag).
-   - **Aldi**: fetch the ~20 pinned product pages per run (~20 requests a day) and read the
-     JSON-LD `offers.price` plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`. Aldi
+1. **Collect Dia, Aldi and Eroski once a day (with jitter)** for the 26-item
+   [basket](#fixed-basket-26-items) below, under the conditions in the tech lead decision
+   (backoff, `runs` record and alert on errors or blocks; no evasion; `extra.url` on every
+   observation; de-duplicate unchanged prices). Suggested approach per chain for the next wave
+   (page counts are estimates, see the conditions above):
+   - **Dia**: fetch ~22 category pages (fruit, vegetables, meat, milk, eggs, oils, rice, pasta,
+     drinks, …) per run (~22 requests a day) and read the embedded product JSON; pin one
+     `object_id` per basket item. Best data quality (price, unit price, unit, promo flag).
+   - **Aldi**: fetch up to 26 pinned product pages per run (up to 26 requests a day) and read
+     the JSON-LD `offers.price` plus `salesUnit`; compute EUR/kg or EUR/l from `salesUnit`. Aldi
      publishes `validFrom`/`validUntil`, so most runs will see an unchanged price.
-   - **Eroski**: fetch ~12 category pages per run (~12 requests, ~16 MB a day because pages
+   - **Eroski**: fetch ~22 category pages per run (~22 requests, ~29 MB a day because pages
      are 1.3 MB) and parse the product tiles (name, "Ahora X €", "1 LITRO A Y €"). Most fragile
      parser and the heaviest load; it is the first candidate for a lower frequency if the
      volume becomes a problem. Back off and alert on the first captcha.
-   - Dia's robots.txt disallows pagination beyond `pag-5`; the basket's category pages should
-     not need more.
+   - Dia's robots.txt disallows pagination beyond `pag-5`; the category pages of the original
+     packaged staples should not need more. The fresh produce, meat and drinks categories added
+     on 2026-12-14 were not checked.
 2. **Lidl**: optional "offers of the week" feed, not part of the basket, because prices exist only
    for leaflet items with a start/end date.
 3. **Mercadona: not included** (tech lead decision of 2026-12-11). Its prices are only reachable
@@ -187,41 +196,121 @@ automated client and must be read by a human (see [Open questions](#open-questio
   break codes; `T3_Escala` is a blank string; the API can be slow (table 76142 is ~4 MB, so
   always request single series, never whole tables).
 
-## Proposed fixed basket (20 products)
+## Fixed basket (26 items)
 
-Meant to be comparable across Dia, Aldi and Eroski. Each item is defined by a
-**generic description + target pack size**; per chain we would pin one SKU (store brand where
-possible) and always compare by **price per unit** (EUR/kg, EUR/l, EUR/dozen), storing pack size
-so shrinkflation is visible (same price, smaller `pack_size`).
+Approved by the tech lead on 2026-12-14; it replaces the earlier basket proposal of
+2026-12-06. Each item is defined by a **generic description + target pack size**; per chain
+we pin one SKU, the chain's store brand, and always compare by **price per unit** (EUR/kg,
+EUR/l, EUR/dozen). Pack size is stored so shrinkflation is visible (same price, smaller
+`pack_size`) for the items where detection applies.
 
-| # | item_id | Product (store brand) | Target pack | Unit for comparison |
+### Tech lead decision (2026-12-14): basket criteria
+
+- **Store brand only.** Each item is the chain's own store-brand version. If a chain has no
+  store-brand version of an item, that item is not collected for that chain.
+- **Loose fresh produce is included**: produce sold loose (by weight) is compared in EUR/kg.
+- **Fresh meat trays are included**, compared in EUR/kg.
+- **Shrinkflation only on fixed declared sizes.** Items sold by variable weight are compared
+  by unit price but are **excluded from shrinkflation detection**; only items with a fixed
+  declared size are used for it (column "Shrinkflation" below).
+- **Cola, beer, sugar and flour** are included by tech lead choice, even though sugar and
+  flour weigh little in the consumption data.
+
+### How it was chosen
+
+A research pass ranked the foods Spanish households buy most, by volume and by spend, using:
+
+- MAPA, *Informe del Consumo Alimentario en España 2025*:
+  <https://www.mapa.gob.es/es/dam/jcr:7da7119e-864a-4ec1-a362-60f0e5bedbf7/Informe%20consumo%20alimentario%202025%20linea.bc1b2c7bf2b472b3d07edb47ee2fea2b.pdf>
+- Mercasa, *Alimentación en España 2025*, per-product tables with 2024 data from the MAPA
+  household panel (figures marked **[M]** below):
+  <https://www.mercasa.es/wp-content/uploads/2025/12/Mercasa_Alimentacion-en-Espana_2025_v2.pdf>
+- INE, CPI 2026 weights of the ECOICOP subclasses, table 76159 (figures marked **[INE]**):
+  <https://www.ine.es/jaxiT3/Tabla.htm?t=76159>
+
+Per-product figures are for 2024, per person and year; the 2025 totals in the MAPA report
+show the same structure. There is no Málaga-level consumption data: the finest level is
+Andalucía, which buys more soft drinks and beer than the national average.
+
+### Items
+
+| item_id | Product definition (store brand) | Comparison unit | Shrinkflation | Evidence (per person and year, 2024) |
 |---|---|---|---|---|
-| 1 | `milk_semi` | Semi-skimmed UHT milk | 1 l brick | EUR/l |
-| 2 | `eggs_l` | Fresh eggs, size L | 12 units | EUR/dozen |
-| 3 | `bread_loaf` | Sliced white sandwich bread | 450–500 g | EUR/kg |
-| 4 | `rice_round` | Round rice | 1 kg | EUR/kg |
-| 5 | `pasta_macaroni` | Macaroni (durum wheat) | 500 g | EUR/kg |
-| 6 | `chickpeas_cooked` | Cooked chickpeas, glass jar | ~400 g net / 240–250 g drained | EUR/kg (drained) |
-| 7 | `olive_oil_evoo` | Extra virgin olive oil | 1 l | EUR/l |
-| 8 | `sunflower_oil` | Refined sunflower oil | 1 l | EUR/l |
-| 9 | `sugar_white` | White sugar | 1 kg | EUR/kg |
-| 10 | `flour_wheat` | Wheat flour | 1 kg | EUR/kg |
-| 11 | `tomato_crushed` | Crushed tomato, tin | 400 g | EUR/kg |
-| 12 | `tuna_oil` | Light tuna in sunflower oil | pack 3 × 80 g | EUR/kg (drained) |
-| 13 | `chicken_breast` | Chicken breast fillets, tray | ~500 g | EUR/kg |
-| 14 | `ham_cooked` | Cooked ham slices | 200–250 g | EUR/kg |
-| 15 | `cheese_mild` | Semi-cured mixed cheese wedge | ~250 g | EUR/kg |
-| 16 | `yogurt_plain` | Plain yoghurt | 4 × 125 g | EUR/kg |
-| 17 | `coffee_ground` | Ground coffee, natural | 250 g | EUR/kg |
-| 18 | `bananas` | Bananas (loose or tray) | per kg | EUR/kg |
-| 19 | `potatoes` | Potatoes, bag | 3–5 kg | EUR/kg |
-| 20 | `water_still` | Still mineral water | 1.5 l bottle (or 6 × 1.5 l) | EUR/l |
+| `bananas` | Plátano de Canarias or banana, loose | EUR/kg | no | 13.0 kg; first fruit by spend (EUR 22.6) [M] |
+| `oranges` | Table oranges, loose or mesh bag | EUR/kg | no | 10.6 kg (16.4 kg with mandarins) [M]; seasonal |
+| `tomatoes` | Tomatoes, loose | EUR/kg | no | 11.8 kg; first vegetable [M]; very seasonal |
+| `onions` | Onions, loose or mesh bag | EUR/kg | no | 6.0 kg [M] |
+| `potatoes` | Washed potatoes, 3–5 kg bag | EUR/kg | no | 17.6 kg [M] |
+| `chicken_breast` | Chicken breast fillets, tray | EUR/kg | no | Chicken 12.5 kg, first meat [M] |
+| `pork_loin` | Pork loin fillets, tray | EUR/kg | no | Pork 9.3 kg, EUR 70.7 [M] |
+| `beef_minced` | Minced 100% beef, fixed-weight tray (~400 g) | EUR/kg | yes | Beef 3.9 kg, EUR 49.0 [M] |
+| `ham_cooked` | Sliced cooked ham, 200–250 g | EUR/kg | yes | Processed meat 10.3 kg, EUR 118.1 [M] |
+| `tuna_natural` | Light tuna in brine (al natural), pack of 3 cans | EUR/kg (drained weight) | yes | 2.0 kg; 47% of canned fish [M] |
+| `milk_semi` | Semi-skimmed UHT milk, 1 l | EUR/l | yes | 28.7 l; first by volume [M] |
+| `eggs_l` | Eggs, class L, dozen | EUR/dozen | yes | 142.6 eggs [M] |
+| `yogurt_plain` | Natural yogurt, 4 × 125 g | EUR/kg | yes | Yogurt 8.9 kg [M] |
+| `cheese_semicured` | Semi-cured cheese, sliced pack | EUR/kg | yes | 2.3 kg; first cheese by spend [M] |
+| `rice_round` | Round rice, 1 kg | EUR/kg | yes | 3.8 kg [M] |
+| `pasta_macaroni` | Macaroni, 500 g | EUR/kg | yes | Pasta 4.3 kg [M] |
+| `chickpeas_cooked` | Cooked chickpeas, jar ~400 g | EUR/kg (drained weight) | yes | 1.4 kg; first legume [M] |
+| `bread_sliced` | White sliced bread, 450–500 g | EUR/kg | yes | Industrial bread 5.9 kg [M] |
+| `olive_oil_evoo` | Extra virgin olive oil, 1 l | EUR/l | yes | 2.2 l, EUR 19.3 [M] |
+| `sunflower_oil` | Sunflower oil, 1 l | EUR/l | yes | 3.5 l [M] |
+| `water_still` | Still mineral water, 1.5 l bottle | EUR/l | yes | 63.3 l [M] |
+| `cola` | Cola soft drink, 2 l | EUR/l | yes | Soft drinks 34.7 l [M]; Andalucía above average |
+| `beer_lager` | Lager beer, 33 cl cans (pack) | EUR/l | yes | 18.8 l [M]; Andalucía above average |
+| `coffee_ground` | Ground natural coffee, 250 g | EUR/kg | yes | 0.8 kg [M]; 4.6‰ of the CPI [INE] |
+| `sugar_white` | White sugar, 1 kg | EUR/kg | yes | 2.5 kg [M]; tech lead choice |
+| `flour_wheat` | Wheat flour, 1 kg | EUR/kg | yes | 0.27‰ of the CPI [INE]; tech lead choice |
 
-Notes: fresh produce (18, 19) is often sold by weight with prices that vary by store and are the
-most likely to be missing online; packaged staples (1–17, 20) are the most comparable. Store
-brands: Hacendado (Mercadona), Carrefour, Dia, Milbona/etc. (Lidl), Aldi brands, Eroski,
-Auchan/Alcampo, Covirán. The same 20 `item_id`s can label the national INE subclasses (e.g.
-milk, eggs, olive oil) if the project later shows national product-level CPI as context.
+Notes:
+
+- **Shrinkflation detection** uses an observation only when its item is marked "yes" above
+  and its `extra.variable_weight` is `false` (see [Data](#data)). Items marked "no" are loose
+  produce, produce bags and meat trays; they are compared by unit price only.
+- **Bananas**: each chain pins either plátano de Canarias or banana; the pinned product's
+  name (`item_name`) shows which one, and a comparison between chains must say it.
+- **Minced beef**: 100% beef only. A chain whose store brand only sells a pork and beef mix is
+  skipped for this item.
+- **Drained weight** (tuna, chickpeas): the unit price and `pack_size` use the drained weight,
+  not the net weight.
+- **Seasonal items** (oranges, tomatoes): their prices move with the season, so the
+  comparison between chains is the robust use; changes over time are partly seasonal.
+- **Store brands** of the included chains: Dia (e.g. Dia Láctea), Aldi (e.g. Milsani) and
+  Eroski (Eroski), as seen in the fixtures.
+- **Stable ids**: ids from the 2026-12-06 proposal are kept where the item is the same.
+  `bread_loaf` became `bread_sliced` (the loose loaf is left out, so "loaf" would mislead)
+  and `cheese_mild` became `cheese_semicured` (now a sliced pack instead of a wedge). Nothing
+  has been collected yet, so no series breaks.
+- The same basket `item_id`s can label the national INE subclasses (e.g. milk, eggs, olive
+  oil) if the project later shows national product-level CPI as context.
+
+### Considered and left out
+
+- **Apple**: the variety differs between chains.
+- **Whole milk**: overlaps semi-skimmed milk.
+- **Crushed tomato**: only indirect evidence of consumption.
+- **Melon and watermelon**: seasonal and sold by piece.
+- **Fresh fish**.
+- **Bread loaf** (loose *barra*): no declared weight.
+
+### Proposals for tech lead review
+
+Choices made while recording the basket, taking the simplest option; pending tech lead review:
+
+1. **Store brand for unbranded fresh items**: loose produce and meat trays usually carry no
+   brand, so the chain's own unbranded product counts as its store-brand version.
+2. **Where the shrinkflation flag lives**: the analytics task needs the "Shrinkflation"
+   column of the table above as data (e.g. a constant next to the groceries collector), in
+   addition to `extra.variable_weight`. Where it lives is left to the collector task.
+3. **Mineral water** is pinned as still water in a 1.5 l bottle (single bottle, not a pack),
+   keeping the existing `water_still` id.
+4. **Tuna**: decided by the tech lead on 2026-12-14: always light tuna in brine (al
+   natural), never in oil. A chain without a store-brand tuna in brine skips this item.
+5. **Renamed ids** `bread_sliced` and `cheese_semicured` (see the notes above).
+6. **De-duplication of variable-weight items**: a change in the approximate tray weight alone
+   does not create a new observation (see the conditions above).
+7. **Pages per run**: the new estimates above are not verified with real pages.
 
 ## Access
 
@@ -355,8 +444,15 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
   (ECOICOP v2 back-cast); `nult=N` returns the last N periods.
 - **Useful fields** and mapping to `Observation` (INE: see its section). For all chains,
   `item_id` is `<chain>:<basket item_id>` (e.g. `dia:milk_semi`), `category` is the basket item
-  id, `price` is the shelf price in EUR, `unit` is the comparison unit (`EUR/l`, `EUR/kg`,
-  `EUR/dozen`), and `extra` keeps `chain`, `sku`, `pack_size`, `unit_price`, `is_promo`, `url`.
+  id, `price` is the shelf price in EUR, `unit` is the comparison unit from the
+  [basket](#fixed-basket-26-items) (`EUR/l`, `EUR/kg`, `EUR/dozen`), and `extra` keeps `chain`,
+  `sku`, `pack_size`, `unit_price`, `is_promo`, `url` and `variable_weight`.
+  `extra.variable_weight` (bool) says whether the pinned product is sold by variable weight
+  (loose produce priced per kg, meat trays with an approximate weight): `true` makes
+  shrinkflation detection skip the observation, and only `false` (a fixed declared size)
+  makes it eligible. For variable-weight items `pack_size` is the approximate weight the chain
+  shows, or null, and the comparison uses `unit_price` only. For tuna and chickpeas
+  `pack_size` and `unit_price` use the drained weight.
   - **Mercadona** (not collected, kept as history): JSON fields, see
     [Mercadona access](#mercadona-access) (`unit_price` → `price`, `reference_price` +
     `reference_format` → `extra.unit_price` and `unit`).
@@ -445,3 +541,7 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
    only do through the site's normal, robots-allowed flow.
 7. **Fixture size**: the Eroski fixture is 1.3 MB. Keep it raw (current choice) or store it
    gzipped and decompress in tests?
+8. **Fresh and variable-weight items**: no chain was fetched for loose produce, meat trays,
+   beer or cola. How each chain shows them (price per kg or per tray with an approximate
+   weight, pack sizes of beer cans) and whether each chain has a store-brand version must be
+   checked with recorded fixtures in the collector task.
