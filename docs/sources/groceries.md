@@ -9,14 +9,23 @@
 - **source_id**: `groceries`
 - **Category**: groceries
 - **Verdict**: ⚠️ feasible with conditions for **Dia, Aldi and Eroski** (plus Lidl for
-  weekly offers only); ⚠️ **Mercadona** (JSON API under `/api`, disallowed in robots.txt; included by tech lead
-  decision; Málaga postcodes are outside its online shop, so the nearest warehouse is used);
+  weekly offers only); ❌ **Mercadona** excluded (prices only through its JSON API under `/api`,
+  disallowed in robots.txt; tech lead decision of 2026-12-11, see below);
   ✅ INE provincial CPI for Málaga kept as the official complement and fallback.
 - **Reason for the verdict** (one sentence): Dia, Aldi and Eroski serve prices, pack sizes and
   (Dia, Eroski) unit prices in public, robots-allowed pages that an honest client can read, and
   the tech lead has decided to accept the terms-of-use risk because the project is a
   non-commercial hobby/portfolio site; Mercadona only exposes prices through `/api`, which its
-  robots.txt disallows; the tech lead has accepted that risk and Mercadona is included.
+  robots.txt disallows, so it is not collected.
+
+### Tech lead decision (2026-12-11): Mercadona excluded, robots.txt respected
+
+The tech lead **reversed** the 2026-12-06 decision to collect Mercadona by ignoring its
+robots.txt. Groceries collects **Dia, Aldi and Eroski** only (plus the optional Lidl offers
+feed), and robots.txt is respected for every chain. Reason: Mercadona was the only source that
+skipped an explicit restriction set by the site (`Disallow: /api`, the only path that serves its
+prices), and the project is a public portfolio site. The Mercadona research below is kept as
+history and is not used; adding Mercadona later would need its written permission.
 
 ### Tech lead decision (2026-12-06)
 
@@ -34,7 +43,8 @@ terms analysis only partly:
 - **Mercadona** – prices are only served by `tienda.mercadona.es/api/...`, which robots.txt
   disallows (`Disallow: /api`), and its legal pages could not be read (403). The tech lead
   decided to **ignore robots.txt for Mercadona and accept the robots.txt/terms risk**. See
-  [Mercadona access](#mercadona-access).
+  [Mercadona access](#mercadona-access). **Reversed on 2026-12-11**: Mercadona is not
+  collected (see the decision above).
 
 Conditions that apply to every included chain (tech lead decisions of 2026-12-06):
 
@@ -61,7 +71,9 @@ Conditions that apply to every included chain (tech lead decisions of 2026-12-06
   proxies, no captcha solving, no headless-browser tricks, no cookie or postcode tricks.
   Evasion is out of scope for this project's agents; a blocked chain falls back to INE CPI
   until a human decides what to do.
-- **Honest User-Agent** (`BoqueronIndex/0.1 (+https://github.com/devmcap/boqueron-index)`).
+- **Honest User-Agent** (`BoqueronIndex/0.1 (+https://github.com/miguelmbuilds/boqueron-index)`).
+- **Respect robots.txt**: only fetch paths the chain's robots.txt allows (tech lead decision
+  of 2026-12-11).
 - **Link to the source**: the site shows the chain name and a link to the source product
   page next to every price (confirmed by the tech lead), so every `Observation.extra` must
   carry the product `url`.
@@ -77,7 +89,7 @@ Conditions that apply to every included chain (tech lead decisions of 2026-12-06
 
 | Chain | Online prices for Málaga | How prices are served | robots.txt (relevant paths) | Terms on reuse / automation | Anti-bot observed | Unit price + pack size | Risk | Include? |
 |---|---|---|---|---|---|---|---|---|
-| **Mercadona** | **No for Málaga**: the online shop rejects 29001, 29004 and 29010 ("This zip code is outside of our working area"); Granada 18001 → warehouse `3968`, Sevilla 41001 → `svq1` | Unofficial public JSON API behind a JS single-page app: `/api/categories/`, `/api/categories/<id>/`, `/api/products/<id>/`, warehouse chosen with `?wh=<warehouse>` (see [Mercadona access](#mercadona-access)). Product pages return a 2 KB shell with no price | `Disallow: /api`, `Disallow: /` (only `/`, `/product`, `/sitemap.xml` allowed) – **ignored by tech lead decision** | Not readable: `info.mercadona.es` legal pages return 403 to automated clients | Akamai Bot Manager cookies (`_abck`, `bm_sz`) set, but the API answered 200 to an honest UA with no cookies | **Yes**: `unit_price`, `reference_price` + `reference_format` (EUR/L, EUR/kg, EUR/dozen), `unit_size` + `size_format`, pack info, EAN in product detail | High | ⚠️ **include** (tech lead accepted the robots.txt/terms risk); prices from the Granada warehouse as the Málaga proxy |
+| **Mercadona** | **No for Málaga**: the online shop rejects 29001, 29004 and 29010 ("This zip code is outside of our working area"); Granada 18001 → warehouse `3968`, Sevilla 41001 → `svq1` | Unofficial public JSON API behind a JS single-page app: `/api/categories/`, `/api/categories/<id>/`, `/api/products/<id>/`, warehouse chosen with `?wh=<warehouse>` (see [Mercadona access](#mercadona-access)). Product pages return a 2 KB shell with no price | `Disallow: /api`, `Disallow: /` (only `/`, `/product`, `/sitemap.xml` allowed) | Not readable: `info.mercadona.es` legal pages return 403 to automated clients | Akamai Bot Manager cookies (`_abck`, `bm_sz`) set, but the API answered 200 to an honest UA with no cookies | **Yes**: `unit_price`, `reference_price` + `reference_format` (EUR/L, EUR/kg, EUR/dozen), `unit_size` + `size_format`, pack info, EAN in product detail | High | ❌ **excluded**: prices only via `/api`, disallowed by robots.txt (tech lead decision of 2026-12-11) |
 | **Carrefour** | Yes, depends on postcode/store (`/supermercado/CambioCentro`) | HTML + internal JSON (`/cloud-api/...`) | Catalogue pages allowed; `/supermercado/ajax/*`, `/buscador/`, `/browse/*`, sort/filter params disallowed | Not readable: `/aviso-legal/mas-info` returns 403 | **Cloudflare challenge: 403 on `/supermercado` for an honest UA** | Yes (`€/kg`, `€/l`) | High | ❌ blocked (not requested) |
 | **Dia** | Yes; assortment adapts to postcode ("¿Sabes que podemos adaptar nuestro surtido a tu código postal?"), default prices shown without one | Server-side rendered category pages (`/<section>/<category>/c/L<id>`) with embedded JSON per product: `object_id`, `display_name`, `prices.price`, `prices.price_per_unit`, `prices.measure_unit`, `prices.is_promo_price`, `prices.strikethrough_price` | Category and product (`/p/<id>`) pages allowed; `/products/`, `*/search?*`, `*?filters=*`, `*?sort=*`, `*/pag-*` (beyond page 5) and `/l/aviso-legal` disallowed | Per search-engine snippet of `dia.es/l/aviso-legal`: "queda prohibido modificar, copiar, reproducir…" content for public or commercial purposes without written authorisation | Akamai Bot Manager cookies, but pages served (200) | **Yes** (e.g. "Leche semidesnatada Dia Láctea 1 L", `price` 0.83, `price_per_unit` 0.83, `LITRO`) | Medium | ⚠️ **include** – best source |
 | **Lidl** | Only for products in the current weekly leaflet (national prices); ~944 food product pages in the sitemap, most without a current price | Nuxt SSR payload (serialized, not plain JSON) with `price`, `packaging` ("1l / l"), `startDate`/`endDate` of the offer; JSON-LD `Offer` has no price | Product pages `/p/<slug>/p<id>` allowed | Clause 3: "Quedan expresamente prohibidas la reproducción, la distribución y la comunicación pública de la totalidad o parte de los contenidos de esta página web, con fines comerciales sin la autorización de LIDL" | Myra Cloud (served 200) | Partly (`packaging` text) | Medium | ⚠️ **offers only**: cannot price a fixed basket |
@@ -112,9 +124,10 @@ automated client and must be read by a human (see [Open questions](#open-questio
      not need more.
 2. **Lidl**: optional "offers of the week" feed, not part of the basket, because prices exist only
    for leaflet items with a start/end date.
-3. **Mercadona: not included.** Its prices are only reachable through `/api`, disallowed in
-   robots.txt. Options for the tech lead: ask Mercadona for permission (email), or accept the gap.
-   Going through `/api` anyway would break CLAUDE.md rule 6.
+3. **Mercadona: not included** (tech lead decision of 2026-12-11). Its prices are only reachable
+   through `/api`, disallowed in robots.txt, and going through `/api` anyway would break the
+   "Respect data sources" rule in `CLAUDE.md`. The gap is accepted; only Mercadona's written
+   permission would allow adding it.
 4. **Keep INE provincial CPI for Málaga** as the official, monthly "how much has food gone up in
    Málaga" line and as the fallback if a chain blocks us or asks us to stop.
 5. **Caveat on "Málaga"**: none of the included chains was asked for a Málaga postcode. Aldi and
@@ -176,7 +189,7 @@ automated client and must be read by a human (see [Open questions](#open-questio
 
 ## Proposed fixed basket (20 products)
 
-Meant to be comparable across Dia, Aldi and Eroski and Mercadona. Each item is defined by a
+Meant to be comparable across Dia, Aldi and Eroski. Each item is defined by a
 **generic description + target pack size**; per chain we would pin one SKU (store brand where
 possible) and always compare by **price per unit** (EUR/kg, EUR/l, EUR/dozen), storing pack size
 so shrinkflation is visible (same price, smaller `pack_size`).
@@ -213,7 +226,8 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
 ## Access
 
 - **URL / endpoint**:
-  - Mercadona: `https://tienda.mercadona.es/api/categories/<id>/?lang=es&wh=<warehouse>`
+  - Mercadona (not used: disallowed by robots.txt, tech lead decision of 2026-12-11):
+    `https://tienda.mercadona.es/api/categories/<id>/?lang=es&wh=<warehouse>`
     (see [Mercadona access](#mercadona-access)).
   - Dia: `https://www.dia.es/<section>/<category>/c/L<id>` (e.g. `/huevos-leche-y-mantequilla/leche/c/L2051`).
   - Aldi: `https://www.aldi.es/producto/<slug>-<id>.html` (e.g. `/producto/leche-semidesnatada-80500.html`).
@@ -237,8 +251,13 @@ milk, eggs, olive oil) if the project later shows national product-level CPI as 
 
 ### Mercadona access
 
-The tech lead decided to ignore `Disallow: /api` for Mercadona and accepted the robots.txt and
-terms-of-use risk (its legal pages could not be read). Everything below was observed with the
+> **Not used.** This research was done after the 2026-12-06 decision to ignore
+> `Disallow: /api` for Mercadona. That decision was reversed on 2026-12-11 and Mercadona is not
+> collected (see the [tech lead decision](#tech-lead-decision-2026-12-11-mercadona-excluded-robotstxt-respected)).
+> It is kept as history only.
+
+On 2026-12-06 the tech lead decided to ignore `Disallow: /api` for Mercadona and accepted the
+robots.txt and terms-of-use risk (its legal pages could not be read). Everything below was observed with the
 honest User-Agent, no cookies, no login and a few seconds between requests; every request got
 200 and no challenge or captcha.
 
@@ -275,7 +294,7 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
   - `price_instructions.previous_unit_price` / `price_decreased` → `extra.is_promo` and the
     previous price; `tax_percentage` → `extra`.
   - `ean` (product detail only) → `extra.ean`; useful to pin basket SKUs.
-- **Collection plan**: one request per basket subcategory per day (about 10 requests, since
+- **Collection plan** (dropped on 2026-12-11, never implemented): one request per basket subcategory per day (about 10 requests, since
   several basket items share a subcategory), `wh=3968`, honest User-Agent, no cookies; stop on
   any 403, challenge or captcha.
 
@@ -338,8 +357,9 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
   `item_id` is `<chain>:<basket item_id>` (e.g. `dia:milk_semi`), `category` is the basket item
   id, `price` is the shelf price in EUR, `unit` is the comparison unit (`EUR/l`, `EUR/kg`,
   `EUR/dozen`), and `extra` keeps `chain`, `sku`, `pack_size`, `unit_price`, `is_promo`, `url`.
-  - **Mercadona**: JSON fields, see [Mercadona access](#mercadona-access) (`unit_price` → `price`,
-    `reference_price` + `reference_format` → `extra.unit_price` and `unit`).
+  - **Mercadona** (not collected, kept as history): JSON fields, see
+    [Mercadona access](#mercadona-access) (`unit_price` → `price`, `reference_price` +
+    `reference_format` → `extra.unit_price` and `unit`).
   - **Dia**: `object_id` → `extra.sku`; `display_name` → `item_name` (pack size is in the name,
     e.g. "1 L", "pack 6 x 1 L", "300 g", so it has to be parsed); `prices.price` → `price`;
     `prices.price_per_unit` + `prices.measure_unit` (`KILO`, `LITRO`…) → `extra.unit_price`;
@@ -387,7 +407,7 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
     `.../2059807-leche-batidos-y-bebidas-vegetales/2059808-leche-semidesnatada/`, Aldi
     `/producto/leche-semidesnatada-80500.html`, Lidl `/p/aceite-de-oliva-virgen-extra/p11035332`.
     All returned 200; no challenge or captcha was triggered.
-  - Third round, Mercadona API after the tech lead decision (4 s between requests, no
+  - Third round, Mercadona API after the 2026-12-06 tech lead decision (reversed on 2026-12-11; 4 s between requests, no
     cookies sent): `GET /api/categories/?lang=es`; `PUT
     /api/postal-codes/actions/change-pc/` for 29001, 29004, 29010 (404, outside working area),
     46001, 41001 and 18001 (200, `x-customer-wh` header); `GET /api/postal-codes/29001/` (404,
@@ -403,17 +423,16 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
   - `src/boqueron/collectors/groceries/fixtures/ine_ipc307316_malaga_food_bev_20261206.json`
   - `src/boqueron/collectors/groceries/fixtures/mercadona_20261206.json` – category 77
     "Huevos" from warehouse `3968` (Granada, nearest to Málaga), 12 products, e.g. 12 large
-    eggs 3.05 EUR (13 KB).
+    eggs 3.05 EUR (13 KB). Research record only: Mercadona is not collected (2026-12-11).
 
 ## Open questions
 
 1. **Index in `Observation`**: the fallback yields an index (base 2025 = 100), not a price in
    euros. Is `unit="index_2025=100"` acceptable in the contract, or should CPI live under a
    different category/source_id (e.g. `cpi`)?
-2. **Mercadona warehouse for Málaga**: the online shop does not serve Málaga postcodes. Is the
-   Granada warehouse (`wh=3968`) acceptable as the Málaga proxy, or should Mercadona be
-   labelled as a national/regional price on the website? Asking the chains (Mercadona, Dia,
-   Aldi, Eroski) for written permission would still remove the risks accepted above.
+2. **Mercadona warehouse for Málaga**: closed on 2026-12-11, Mercadona is not collected. Asking
+   the included chains (Dia, Aldi, Eroski) for written permission would still remove the terms
+   risks accepted above.
 3. **Human review of terms**: Mercadona, Carrefour and El Corte Inglés legal pages returned 403
    to automated clients, and Dia's is disallowed in robots.txt. A human should read them in a
    browser and paste the relevant clauses into this report.

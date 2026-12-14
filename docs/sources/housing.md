@@ -190,12 +190,14 @@ What to build next (the collector wave):
   - Málaga: home page, `robots.txt`, 1 CKAN `package_search` (before reading robots.txt), 2 dataset search pages, 2 dataset pages, and 2 GeoJSON files, with ≥10 s between requests after reading robots.txt.
   - Junta: `robots.txt`, catalogue page, `openapi.json`, `lastUpdateData`, `count`, 2 `option-values` calls, a few failed `search` calls (HTTP 422), the CSV dump and the JSON dump.
   - INE: experimental pages (3), Tempus `SERIES_TABLA/39364`, `DATOS_TABLA/59061?nult=1`, and a `HEAD` on one xlsx.
-- Real responses saved as fixtures in `src/boqueron/collectors/housing/fixtures/` (see the `README.md` there for how each one was trimmed):
-  - `insideairbnb_listings_2026-09-28_sample.csv`: 50 real rows from `data/listings.csv.gz` with the 19 columns we would use. It includes rows with no price, extreme-price outliers, every room type, empty and "Exempt" licenses, and 3 rows per district.
-  - `insideairbnb_neighbourhoods_2026-09-28.csv` (complete) and `insideairbnb_neighbourhoods_2026-09-28_sample.geojson` (2 of 11 features).
-  - `malaga_districts_4326_sample.geojson`: 3 of 11 districts (Centro, Este as the only `MultiPolygon`, and Ciudad Jardín with a trailing space in its name).
-  - `malaga_neighborhoods_4326_sample.geojson`: 10 of 419 neighborhoods, all in Centro or around it.
-  - `openrta_vut_malaga_2026-12-06_sample.json`: 20 Málaga tourist-flat records, including one without coordinates and one rented by rooms, keeping only non-personal fields.
+- Real responses saved as fixtures, one folder per source id (see the `README.md` in each folder for how each file was trimmed):
+  - `src/boqueron/collectors/housing_airbnb/fixtures/`:
+    - `insideairbnb_listings_2026-09-28_sample.csv`: 50 real rows from `data/listings.csv.gz` with the 19 columns we would use. It includes rows with no price, extreme-price outliers, every room type, empty and "Exempt" licenses, and 3 rows per district.
+    - `insideairbnb_neighbourhoods_2026-09-28.csv` (complete) and `insideairbnb_neighbourhoods_2026-09-28_sample.geojson` (2 of 11 features).
+  - `src/boqueron/collectors/housing_registry/fixtures/` (the City Council boundary samples live here because the registry collector uses them to assign flats to neighborhoods; the `areas` seed script loads the same files):
+    - `openrta_vut_malaga_2026-12-06_sample.json`: 20 Málaga tourist-flat records, including one without coordinates and one rented by rooms, keeping only non-personal fields.
+    - `malaga_districts_4326_sample.geojson`: 3 of 11 districts (Centro, Este as the only `MultiPolygon`, and Ciudad Jardín with a trailing space in its name).
+    - `malaga_neighborhoods_4326_sample.geojson`: 10 of 419 neighborhoods, all in Centro or around it.
 
 ## Decisions (tech lead, 2026-12-06)
 
