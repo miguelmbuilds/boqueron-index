@@ -104,7 +104,7 @@ Rules:
 2. **Fuel**: map of stations with prices, fuel-type filter and the cheapest one near me, plus price history per station.
 3. **Electricity**: today's and tomorrow's price curve with the cheapest hours highlighted, and the monthly trend.
 4. **Housing**: neighborhood map of tourist flats (count and median price) and how it changes between snapshots.
-5. **Groceries** (if feasible): evolution of a fixed basket, comparison between chains and shrinkflation detection (same price, smaller quantity).
+5. **Groceries** (if feasible): evolution of a fixed basket, comparison between chains and shrinkflation detection (same price, smaller quantity). Shrinkflation detection only uses items with a fixed declared size; items sold by variable weight (loose produce, meat trays) are compared by unit price only.
 6. **Public API**, documented, with CSV downloads.
 
 ## 7. How it is built: agent orchestration
@@ -145,5 +145,6 @@ User accounts, notifications, mobile apps, provinces other than Málaga and pric
 
 ## 9. Open questions
 
-- Which products make up the fixed grocery basket? (Proposal: about 20 store-brand staples.)
 - Domain name.
+
+The fixed grocery basket was decided by the tech lead on 2026-12-14: see [Fixed basket](sources/groceries.md#fixed-basket-26-items) in `docs/sources/groceries.md`.
