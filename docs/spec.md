@@ -49,8 +49,8 @@ This is what allows several agents to work in parallel without stepping on each 
 class Collector(Protocol):
     source_id: str  # "fuel", "electricity", ...
 
-    def fetch(self) -> RawSnapshot: ...  # downloads and returns the original response
-    def parse(self, raw: RawSnapshot) -> list[Observation]: ...
+    def fetch(self) -> list[RawSnapshot]: ...  # downloads; one original response per request
+    def parse(self, raw: RawSnapshot) -> list[Observation]: ...  # parses one snapshot
 ```
 
 ```python
@@ -73,7 +73,7 @@ Registry counts have no price, so they use a second contract (housing only, see 
 class RegisteredFlatCountCollector(Protocol):
     source_id: str  # "housing_registry"
 
-    def fetch(self) -> RawSnapshot: ...
+    def fetch(self) -> list[RawSnapshot]: ...
     def parse(self, raw: RawSnapshot) -> list[RegisteredFlatCount]: ...
 
 
@@ -86,6 +86,7 @@ class RegisteredFlatCount:
 ```
 
 Rules:
+- `fetch` is the only part that touches the network. It may make several requests (for example one per category page) and returns one `RawSnapshot` per response; a single-request source returns a one-element list. The pipeline stores every snapshot, then calls `parse` on each one (see `docs/adr/002-fetch-returns-a-list.md`).
 - `parse` is a pure function: it is tested with **recorded responses** in `collectors/<source_id>/fixtures/`, with no network access.
 - No collector writes to the database. Only `pipeline/` does.
 
