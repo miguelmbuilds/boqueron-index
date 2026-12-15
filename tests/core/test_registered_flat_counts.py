@@ -31,10 +31,12 @@ class MinimalRegistryCollector:
 
     source_id = "housing_registry"
 
-    def fetch(self) -> RawSnapshot:
-        return RawSnapshot(
-            "housing_registry", "https://example.org/openrta.json", SNAPSHOT_DATE, b"[]"
-        )
+    def fetch(self) -> list[RawSnapshot]:
+        return [
+            RawSnapshot(
+                "housing_registry", "https://example.org/openrta.json", SNAPSHOT_DATE, b"[]"
+            )
+        ]
 
     def parse(self, raw: RawSnapshot) -> list[RegisteredFlatCount]:
         return [make_count(observed_at=raw.fetched_at)]
@@ -102,7 +104,7 @@ def test_registered_flat_count_is_immutable():
 def test_minimal_registry_collector_satisfies_protocol():
     collector = MinimalRegistryCollector()
     assert isinstance(collector, RegisteredFlatCountCollector)
-    counts = collector.parse(collector.fetch())
+    counts = [count for raw in collector.fetch() for count in collector.parse(raw)]
     assert counts == [make_count()]
 
 

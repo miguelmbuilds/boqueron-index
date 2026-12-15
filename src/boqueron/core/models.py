@@ -105,14 +105,19 @@ class RegisteredFlatCount:
 class Collector(Protocol):
     """What every data source implements.
 
-    - `fetch` is the only part that touches the network.
-    - `parse` is pure: same input, same output. It is tested with recorded fixtures.
+    - `fetch` is the only part that touches the network. It may make several requests
+      (for example one per category page) and returns one `RawSnapshot` per response,
+      so each page keeps its own URL and fetch time. A single-request source returns a
+      one-element list. See ADR 002.
+    - The pipeline stores every snapshot, then calls `parse` on each one.
+    - `parse` is pure: same input, same output. It parses one snapshot and is tested
+      with recorded fixtures.
     - No collector writes to the database; that is the pipeline's job.
     """
 
     source_id: str
 
-    def fetch(self) -> RawSnapshot: ...
+    def fetch(self) -> list[RawSnapshot]: ...
 
     def parse(self, raw: RawSnapshot) -> list[Observation]: ...
 
@@ -121,7 +126,8 @@ class Collector(Protocol):
 class RegisteredFlatCountCollector(Protocol):
     """What a tourism-registry source implements (only OpenRTA today, see ADR 001).
 
-    Same rules as `Collector`, but `parse` returns per-neighborhood counts instead of
+    Same rules as `Collector` (`fetch` returns one `RawSnapshot` per response, and
+    `parse` parses one snapshot), but `parse` returns per-neighborhood counts instead of
     prices. Warning: `isinstance()` only checks that `fetch` and `parse` exist, not what
     they return, so it cannot tell this protocol apart from `Collector`. The pipeline
     must know the kind of each collector some other way (for example a separate registry).
@@ -129,7 +135,7 @@ class RegisteredFlatCountCollector(Protocol):
 
     source_id: str
 
-    def fetch(self) -> RawSnapshot: ...
+    def fetch(self) -> list[RawSnapshot]: ...
 
     def parse(self, raw: RawSnapshot) -> list[RegisteredFlatCount]: ...
 
