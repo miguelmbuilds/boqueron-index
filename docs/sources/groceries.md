@@ -6,7 +6,10 @@
 
 ## Summary
 
-- **source_id**: `groceries`
+- **source_id**: `groceries` for this research. **Tech lead decision (2026-12-15)**: one
+  collector per chain, with source ids `groceries_dia`, `groceries_aldi` and `groceries_eroski`
+  (one `RawSnapshot` per page). Their fixtures stay in
+  `src/boqueron/collectors/groceries/fixtures/`.
 - **Category**: groceries
 - **Verdict**: ⚠️ feasible with conditions for **Dia, Aldi and Eroski** (plus Lidl for
   weekly offers only); ❌ **Mercadona** excluded (prices only through its JSON API under `/api`,
@@ -201,8 +204,8 @@ automated client and must be read by a human (see [Open questions](#open-questio
 Approved by the tech lead on 2026-12-14; it replaces the earlier basket proposal of
 2026-12-06. Each item is defined by a **generic description + target pack size**; per chain
 we pin one SKU, the chain's store brand, and always compare by **price per unit** (EUR/kg,
-EUR/l, EUR/dozen). Pack size is stored so shrinkflation is visible (same price, smaller
-`pack_size`) for the items where detection applies.
+EUR/l, EUR/dozen). Pack size is stored so shrinkflation is visible (same shelf price, smaller
+`pack_size`) for the items where detection applies (see [Data](#data)).
 
 ### Tech lead decision (2026-12-14): basket criteria
 
@@ -442,29 +445,42 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
   collected once a day and de-duplicated (see the tech lead decision). INE: monthly.
 - **Available history**: retailers: none (current price only). INE: series start in 2002
   (ECOICOP v2 back-cast); `nult=N` returns the last N periods.
-- **Useful fields** and mapping to `Observation` (INE: see its section). For all chains,
-  `item_id` is `<chain>:<basket item_id>` (e.g. `dia:milk_semi`), `category` is the basket item
-  id, `price` is the shelf price in EUR, `unit` is the comparison unit from the
-  [basket](#fixed-basket-26-items) (`EUR/l`, `EUR/kg`, `EUR/dozen`), and `extra` keeps `chain`,
-  `sku`, `pack_size`, `unit_price`, `is_promo`, `url` and `variable_weight`.
+- **Useful fields** and mapping to `Observation` (INE: see its section).
+  **Tech lead decision (2026-12-15)**, replacing the earlier mapping, in which `price` was the
+  shelf price while `unit` was the comparison unit (so a 3-can tuna pack had a price that was
+  not per kg). For all chains:
+  - `item_id` is `<chain>:<basket item_id>` (e.g. `dia:milk_semi`) and `category` is the basket
+    item id.
+  - **`price` is the unit price in the comparison unit** and `unit` is that comparison unit
+    from the [basket](#fixed-basket-26-items) (`EUR/kg`, `EUR/l`, `EUR/dozen`), so they match.
+  - `observed_at` is the snapshot's `fetched_at`.
+  - `extra` keeps exactly `chain`, `sku`, `shelf_price` (what you pay at the till, a `Decimal`
+    as a string), `pack_size` (declared quantity in the comparison unit's base, e.g. kg, l or
+    dozen, a `Decimal` as a string), `is_promo`, `url` and `variable_weight`.
+  - Rationale: chains are compared and the index is built per kg/l (like the CPI, which counts
+    shrinkflation as inflation); the shelf price is still shown to users; shrinkflation is the
+    same `shelf_price` with a smaller `pack_size`.
+
   `extra.variable_weight` (bool) says whether the pinned product is sold by variable weight
   (loose produce priced per kg, meat trays with an approximate weight): `true` makes
   shrinkflation detection skip the observation, and only `false` (a fixed declared size)
   makes it eligible. For variable-weight items `pack_size` is the approximate weight the chain
-  shows, or null, and the comparison uses `unit_price` only. For tuna and chickpeas
-  `pack_size` and `unit_price` use the drained weight.
+  shows, or null, and the comparison uses `price` (the unit price) only. For tuna and chickpeas
+  `pack_size` and `price` use the drained weight.
   - **Mercadona** (not collected, kept as history): JSON fields, see
     [Mercadona access](#mercadona-access) (`unit_price` → `price`, `reference_price` +
     `reference_format` → `extra.unit_price` and `unit`).
   - **Dia**: `object_id` → `extra.sku`; `display_name` → `item_name` (pack size is in the name,
-    e.g. "1 L", "pack 6 x 1 L", "300 g", so it has to be parsed); `prices.price` → `price`;
-    `prices.price_per_unit` + `prices.measure_unit` (`KILO`, `LITRO`…) → `extra.unit_price`;
-    `prices.is_promo_price`, `prices.strikethrough_price` → `extra`.
+    e.g. "1 L", "pack 6 x 1 L", "300 g", so it has to be parsed); `prices.price` →
+    `extra.shelf_price`; `prices.price_per_unit` + `prices.measure_unit` (`KILO`, `LITRO`…) →
+    `price` when the measure matches the comparison unit; `prices.is_promo_price` →
+    `extra.is_promo` (`prices.strikethrough_price` is not kept).
   - **Aldi**: JSON-LD `Product.sku` → `extra.sku`; `name` + `brand.name` → `item_name`;
-    `offers.price` → `price`; embedded `salesUnit` ("1 l unidad") → `extra.pack_size`, unit price
-    computed; `currentPrice.validFrom`/`validUntil` (Unix seconds) → `extra`.
+    `offers.price` → `extra.shelf_price`; embedded `salesUnit` ("1 l unidad") →
+    `extra.pack_size`; `price` computed as `shelf_price / pack_size`;
+    `currentPrice.validFrom`/`validUntil` (Unix seconds) are not kept.
   - **Eroski**: product tile text: name ("Leche semidesnatada EROSKI, botella 1,5 litros"),
-    "Ahora 1,45 €" → `price`, "1 LITRO A 0,97 €" → `extra.unit_price`; decimal comma.
+    "Ahora 1,45 €" → `extra.shelf_price`, "1 LITRO A 0,97 €" → `price`; decimal comma.
   - **Lidl** (offers): `price` 4.89, `packaging` "1l / l", `startDate`/`endDate` of the offer;
     values sit in a Nuxt serialized array, referenced by index, so the parser must resolve
     indices rather than read keys.
@@ -539,8 +555,9 @@ honest User-Agent, no cookies, no login and a few seconds between requests; ever
 6. **Postcode**: no included chain was queried with a Málaga postcode. Dia's default prices may
    differ from Málaga's; checking that would mean setting a postcode, which the next wave should
    only do through the site's normal, robots-allowed flow.
-7. **Fixture size**: the Eroski fixture is 1.3 MB. Keep it raw (current choice) or store it
-   gzipped and decompress in tests?
+7. ~~**Fixture size**: the Eroski fixture is 1.3 MB. Keep it raw (current choice) or store it
+   gzipped and decompress in tests?~~ **Decided (2026-12-15)**: a fixture page larger than 1 MB
+   may be stored gzip-compressed; the tests decompress it.
 8. **Fresh and variable-weight items**: no chain was fetched for loose produce, meat trays,
    beer or cola. How each chain shows them (price per kg or per tray with an approximate
    weight, pack sizes of beer cans) and whether each chain has a store-brand version must be
