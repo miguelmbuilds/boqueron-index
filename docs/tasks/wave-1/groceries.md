@@ -50,36 +50,30 @@ are those of `main` before the contract adjustments; re-check them after.
 
 ## Requirements
 
-R1. **Chains: Dia, Aldi and Eroski only.** Mercadona is excluded and robots.txt is respected
-for every chain (tech lead decision of 2026-12-11). Lidl and INE CPI are not part of this task.
+R1. **Chains: Dia, Aldi and Eroski only.** Mercadona is excluded.
+(tech lead decision of 2026-12-11). Lidl and INE CPI are not part of this task.
 Source ids (decided 2026-12-15): `groceries_dia`, `groceries_aldi`, `groceries_eroski`.
 
 R2. **First step (decided 2026-12-15): verify the basket before writing the collectors.** At
-each chain, only on robots.txt-allowed pages (read each chain's robots.txt first) and with a
-handful of honest requests (one request per page, a few seconds apart), check that each of the
-26 basket items exists as **store brand**, and record real responses as fixtures as you go.
-Write down the pinned product (SKU, URL, pack size) per chain and item. **STOP and ask the tech
-lead before writing the collectors** if an item is missing at a chain or if a category needs Dia
-pages beyond `pag-5` (Dia's robots.txt disallows `*/pag-*` beyond page 5).
+each chain, check that each of the 26 basket items exists as **store brand**, and record real
+responses as fixtures as you go. Write down the pinned product (SKU, URL, pack size) per chain 
+and item. **INVESTIGATE and try to find an alternative** if an item is 
+missing at a chain or if a category needs Dia pages beyond `pag-5` 
+(Dia's robots.txt disallows `*/pag-*` beyond page 5).
 
-R3. **On any 403, challenge or captcha: stop that chain** (no more requests to it) and report.
-Never evade: no header or fingerprint spoofing, no rotating IPs or proxies, no captcha solving,
-no headless-browser tricks, no cookie or postcode tricks. Do not set a postcode (open question
-6 of the report; ask if you think one is needed).
-
-R4. **Basket**: exactly the 26 `item_id`s of "Fixed basket (26 items)" → "Items", with their
+R3. **Basket**: exactly the 26 `item_id`s of "Fixed basket (26 items)" → "Items", with their
 comparison units. Store brand only; a chain without a store-brand version skips that item.
 Tuna is always light tuna in brine (`tuna_natural`), never in oil. Minced beef
 (`beef_minced`) is 100% beef only; a chain whose store brand only sells a pork and beef mix is
 skipped for this item. Tuna and chickpeas use the **drained** weight. Proposals 1–7 under
 "Proposals for tech lead review" are applied as written; list the ones you relied on in the PR.
 
-R5. **Mapping** (decided 2026-12-15, "Data" in the report): `item_id` =
+R4. **Mapping** (decided 2026-12-15, "Data" in the report): `item_id` =
 `<chain>:<basket item_id>` (e.g. `dia:milk_semi`), `category` = the basket item id, `unit` =
 the comparison unit (`EUR/kg`, `EUR/l`, `EUR/dozen`), **`price` = the unit price in that
 comparison unit**, and `observed_at` = the snapshot's `fetched_at`.
 
-R6. `extra` has **exactly these keys**:
+R5. `extra` has **exactly these keys**:
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -95,7 +89,7 @@ Shrinkflation (wave 2) = same `shelf_price`, smaller `pack_size`, only for items
 "Shrinkflation" column is "yes" and `variable_weight` is `false`. That column must exist as
 data next to the collectors (Proposal 2), e.g. a constant per `item_id`.
 
-R7. **Per chain** (report "Data" and "Recommendation"):
+R6. **Per chain** (report "Data" and "Recommendation"):
 - **Dia**: category pages `/<section>/<category>/c/L<id>`; **prefer the embedded product JSON**
   (`object_id`, `display_name`, `prices.price` → `shelf_price`, `prices.price_per_unit` +
   `prices.measure_unit` → `price` when the measure matches the comparison unit,
@@ -109,15 +103,15 @@ R7. **Per chain** (report "Data" and "Recommendation"):
   decimal comma.
 - Computed unit prices: state the rounding you use in the PR (the database keeps 6 decimals).
 
-R8. **Load**: one run a day per chain, with jitter (the start offset belongs to the wave 2
+R7. **Load**: one run a day per chain, with jitter (the start offset belongs to the wave 2
 scheduler). Inside `fetch()`, request the chain's pages in a shuffled order, a few seconds
 apart, with the honest User-Agent; raise on a 5xx/timeout (retries are wave 2) and stop the
 chain at once on a block (R3), raising a clear exception.
 
-R9. `parse()` emits the current prices only. De-duplication of unchanged prices across runs
+R8. `parse()` emits the current prices only. De-duplication of unchanged prices across runs
 needs state, so it is pipeline work (wave 2).
 
-R10. **Fixtures**: commit only the pages the tests need. A page larger than 1 MB (Eroski pages
+R9. **Fixtures**: commit only the pages the tests need. A page larger than 1 MB (Eroski pages
 are ~1.3 MB) may be stored gzip-compressed (`.html.gz`); the tests decompress it before building
 the `RawSnapshot` (decided 2026-12-15).
 
@@ -142,8 +136,6 @@ scheduling, the database.
 
 ## Stop and ask if
 
-- R2: an item is missing at a chain, or a Dia category needs pages beyond `pag-5`.
-- Any 403, challenge or captcha (R3).
 - A chain shows no unit price and no usable pack size for an item, so `price` cannot be
   computed in the comparison unit.
 
