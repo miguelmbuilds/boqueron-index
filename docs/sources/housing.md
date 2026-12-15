@@ -84,7 +84,7 @@ What to build next (the collector wave):
 
 - **Known issues**:
   - **The "neighbourhoods" are districts.** `neighbourhood_cleansed` and `neighbourhoods.geojson` contain Málaga's 11 municipal *districts* (Centro, Este, …), and `neighbourhood_group_cleansed` is empty. For neighborhood-level maps we must spatially join the coordinates to the City Council neighborhoods (source C). I checked that Inside Airbnb's district label matches the official district polygon for all 9,505 listings.
-  - **The 2025-12-31 snapshot has no prices** (`price` is empty in all rows). Our price series therefore starts at 2026-03-31. Counts can still be used.
+  - **The 2025-12-31 snapshot has no prices** (`price` is empty in all rows). Our price series therefore starts at 2026-03-31. Counts can still be used. (Superseded on 2026-12-15, Decision 4: listings without a price are dropped, so this snapshot yields no observations.)
   - About 10% of listings have no price in every snapshot (977 of 9,505 on 2026-09-28). These are usually unavailable listings.
   - **The price is a quote for a specific stay.** `price_quote_*` shows the check-in and check-out dates used, which vary per listing (a few nights in the following weeks). It is not a yearly average, it can be affected by minimum stays and seasonality, and it does not say whether cleaning fees are included. We will label it "advertised nightly price in the snapshot".
   - **Outliers**: the maximum is `$110,700.00` per night. Proposed filter: `0 < price ≤ 2000` and `room_type == "Entire home/apt"` for the headline median, with all room types still counted.
@@ -204,9 +204,14 @@ What to build next (the collector wave):
 1. **Registry counts get their own model.** OpenRTA counts will not be stored as fake-priced `Observation`s. Designed and approved on 2026-12-11 in [ADR 001](../adr/001-registered-flat-counts-contract.md): a housing-only `RegisteredFlatCount` model and a second collector protocol in `core/models.py`, the `registered_flat_counts` table (migration 002) and `GET /v1/housing/registered-flats`. Counts are per neighborhood only (there is no district level), the neighborhood is identified by its `ID_BARRIO` code, and every neighborhood gets a count on each date (`0` when it has no registered flats).
 2. **`areas` is loaded by a seed script**, not by a migration. The script downloads the City Council GeoJSON files (source C) and fills `areas`, including `external_id` (2026-12-11, ADR 001). It runs by hand and again when the boundaries change.
 3. **`observed_at` for Inside Airbnb is the snapshot `publishDate` at 00:00 UTC.**
-4. **Headline median filter**: entire homes only (`room_type == "Entire home/apt"`) with `0 < price ≤ 2000` EUR/night. Every listing still counts towards the number of listings.
+4. **Headline median filter**: entire homes only (`room_type == "Entire home/apt"`) with `0 < price ≤ 2000` EUR/night. ~~Every listing still counts towards the number of listings.~~ **Updated 2026-12-15**: listings without a price are dropped (no `Observation`), so a snapshot with no prices (2025-12-31) yields no observations, and the Airbnb listing count per area only covers priced listings (every room type). Official counts of tourist flats come from OpenRTA ([ADR 001](../adr/001-registered-flat-counts-contract.md)).
 5. **No request for archived Inside Airbnb data.** History starts with the snapshots that can be downloaded today (prices from 2026-03-31) and grows one quarter at a time, as long as every raw snapshot is stored.
 6. **Distinct source ids (2026-12-11, ADR 001)**: Inside Airbnb is `housing_airbnb` and OpenRTA is `housing_registry`.
+7. **OpenRTA collector details (2026-12-15)**, the open point left by ADR 001:
+   - The City Council neighborhood GeoJSON (`da_cartografiaBarrio-4326`, source C) is committed once, unmodified, in `src/boqueron/collectors/housing_registry/data/`, with a README recording its URL, download date, `Last-Modified` and the CC BY 4.0 attribution. The collector receives the loaded polygons at construction, so `parse()` stays pure; the wave 2 `areas` seed script reads the same file.
+   - Flats without coordinates or outside every polygon are not counted; `parse()` logs one `WARNING` with the number of flats counted and skipped.
+   - `observed_at` is the UTC date of the snapshot's `fetched_at` at 00:00.
+   - Loading the whole ~333 MB JSON dump in memory is acceptable for now; streaming is a later optimisation.
 
 ## Open questions
 
