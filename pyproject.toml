@@ -5,7 +5,10 @@ description = "The Boquerón Index: the real cost of living in Málaga, tracked 
 readme = "README.md"
 authors = [{ name = "Miguel" }]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "tzdata>=2026.6 ; sys_platform == 'win32'",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
